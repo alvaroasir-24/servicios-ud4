@@ -123,7 +123,24 @@ rclone about gdrive:
 - **`dropbox:`** `2 GiB` totales (`10.020 MiB` usados, `1.990 GiB` libres).
 - **`gdrive:`** `5 TiB` totales (`55.291 GiB` usados, `4.882 TiB` libres).
 
-*(Pendiente en P1: captura del fichero `~/.config/rclone/rclone.conf` antes y después de cifrarlo con `s) Set configuration password`, además de `rclone listremotes`, `rclone lsd gdrive:` y `rclone lsd dropbox:`.)*
+### 1.4 Protección de `rclone.conf` con contraseña y evidencias finales (`listremotes`, `lsd`)
+
+- **Antes:** `rclone config` mostraba `Your configuration is not encrypted.` y los comandos no pedían clave para descifrar los tokens OAuth.
+- **Implementación:** desde `rclone config` elegimos `s) Set configuration password` → `a) Add Password` e introducimos la contraseña de cifrado:
+
+![Cifrado de rclone.conf mediante Set configuration password](./capturas/35_rclone_config_password_cifrado.png)
+
+- **Después:** a partir de ese momento, cualquier orden (`rclone listremotes`, `rclone lsd gdrive:`, `rclone lsd dropbox:`) exige la contraseña de configuración (`Enter configuration password:`) e impide acceder si se introduce una errónea (`Couldn't decrypt configuration`):
+
+```bash
+rclone listremotes
+rclone lsd gdrive:
+rclone lsd dropbox:
+```
+
+![Evidencia de rclone listremotes, lsd gdrive y lsd dropbox con clave de configuración](./capturas/36_rclone_listremotes_y_lsd.png)
+
+*(Pendiente en P1: captura opcional de `cat ~/.config/rclone/rclone.conf` verificando el bloque `# Encrypted rclone configuration File`.)*
 
 ---
 
@@ -195,11 +212,15 @@ En el destino (**Dropbox**), comprobamos la carpeta `Prueba_Copia` antes de reci
 
 ![Carpeta Prueba_Copia vacía en Dropbox web antes de la copia](./capturas/27_dropbox_web_carpeta_prueba_copia.png)
 
+Posteriormente ampliamos la carpeta `UD4` en Google Drive hasta contar con **10 ficheros variados**, incluyendo una **hoja de cálculo nativa de Google** (`Hoja de cálculo adwawdawawdawdwsin título`), PDFs, archivos `.txt`, `.info` y `wget-log`:
+
+![Carpeta UD4 en Google Drive ampliada con 10 ficheros variados y documento nativo](./capturas/37_gdrive_web_ud4_variados_nativo.png)
+
 ---
 
 ### 3.2 Implementación (`rclone copy`)
 
-Copiamos los archivos desde `gdrive:/2ASIR/Servicios/UD4` hasta `dropbox:/Prueba_Copia` con `-P` para ver progreso y velocidad (`2 / 2`, `1.196 MiB` en `5.9s` a `612.103 KiB/s`):
+En la primera copia desde `gdrive:/2ASIR/Servicios/UD4` hasta `dropbox:/Prueba_Copia` con `-P` se transfieren los `2` ficheros iniciales (`1.196 MiB` en `5.9s` a `612.103 KiB/s`):
 
 ```bash
 rclone copy gdrive:/2ASIR/Servicios/UD4 dropbox:/Prueba_Copia -P
@@ -207,11 +228,15 @@ rclone copy gdrive:/2ASIR/Servicios/UD4 dropbox:/Prueba_Copia -P
 
 ![Copia de Google Drive a Dropbox con rclone copy -P](./capturas/26_rclone_copy_gdrive_a_dropbox.png)
 
+Tras ampliar `UD4` con los nuevos archivos y la hoja de cálculo nativa, repetimos `rclone copy` y `rclone check` (transfiriendo los `7` ficheros nuevos, `111.807 KiB` en `11.4s`, y validando los `10` ficheros coincidentes):
+
+![Copia de los 10 ficheros variados y verificación con rclone check](./capturas/38_rclone_copy_y_check_10_ficheros.png)
+
 ---
 
 ### 3.3 Después de copiar (Comprobaciones con `rclone check` y en Dropbox web)
 
-Verificamos en la interfaz web de Dropbox que `Prueba_Copia` ahora contiene los 2 ficheros copiados (`jkghhjgjhgj.txct` y `Memoria_UD2_Alvarango_AlvaroMartin.pdf`):
+Verificamos primero en la interfaz web de Dropbox tras la copia inicial de los 2 ficheros (`jkghhjgjhgj.txct` y `Memoria_UD2_Alvarango_AlvaroMartin.pdf`):
 
 ![Archivos copiados visibles en Dropbox web](./capturas/29_dropbox_web_archivos_copiados.png)
 
@@ -223,17 +248,25 @@ rclone check gdrive:/2ASIR/Servicios/UD4 dropbox:/Prueba_Copia
 
 ![Comprobación de integridad entre remotos con rclone check](./capturas/28_rclone_check_gdrive_dropbox.png)
 
-> **Nota sobre `No common hash found`:** Google Drive usa hashes MD5 y Dropbox usa su propio hash por bloques de 4 MB. Al no haber hash común, `rclone check` avisa con `2 hashes could not be checked`, pero valida existencia y tamaños dando como resultado `0 differences found` y `2 matching files`.
+> **Nota sobre `No common hash found`:** Google Drive usa hashes MD5 y Dropbox usa su propio hash por bloques de 4 MB. Al no haber hash común, `rclone check` avisa con `2 hashes could not be checked` (y `10 hashes could not be checked` tras ampliar la carpeta), pero valida existencia y tamaños dando como resultado `0 differences found`.
+
+Tras la segunda copia con los 10 archivos, comprobamos en Dropbox web que aparecen todos y que la hoja de cálculo nativa de Google se exportó automáticamente a formato `.xlsx` (`4,97 KB`):
+
+![Vista en Dropbox web de los 10 ficheros incluida la hoja de cálculo exportada a XLSX](./capturas/39_dropbox_web_10_ficheros_xlsx.png)
 
 ---
 
 ## 4. Control de riesgo antes de sincronizar (`rclone sync --dry-run -v`) — [P2]
 
-### 4.1 Antes del `sync` (estado tras borrar en el origen)
+### 4.1 Antes del `sync` (estado tras borrar y modificar en el origen)
 
-En el origen (**Google Drive**), borramos el fichero de prueba `jkghhjgjhgj.txct`, dejando únicamente `Memoria_UD2_Alvarango_AlvaroMartin.pdf` en `UD4` (mientras que en `dropbox:/Prueba_Copia` aún siguen los dos archivos):
+En el origen (**Google Drive**), borramos primero el fichero de prueba `jkghhjgjhgj.txct`, dejando únicamente `Memoria_UD2_Alvarango_AlvaroMartin.pdf` en `UD4` (mientras que en `dropbox:/Prueba_Copia` aún siguen los dos archivos):
 
 ![Carpeta UD4 en Google Drive tras eliminar el fichero de prueba](./capturas/30_gdrive_web_borrado_prueba.png)
+
+En la prueba ampliada, eliminamos **2 ficheros** (`topejercicio.info` y `wget-log`) y añadimos/modificamos **`prueba3MODIFICADO`** como documento nativo de Google Docs:
+
+![Carpeta UD4 tras borrar 2 ficheros y crear prueba3MODIFICADO](./capturas/40_gdrive_web_borrado_y_modificado.png)
 
 ---
 
@@ -258,9 +291,13 @@ rclone sync gdrive:/2ASIR/Servicios/UD4 dropbox:/Prueba_Copia --dry-run -v
 
 ---
 
-### 4.3 Después del `sync` (ejecución real y `--backup-dir`)
+### 4.3 Después del `sync` (comprobación y `--backup-dir`)
 
-*(Pendiente: ejecutar el `sync` real y con `--backup-dir dropbox:papelera-ra4` sobre la carpeta de pruebas con ficheros variados.)*
+Comprobamos en **Dropbox web** (`Prueba_Copia`) cómo `prueba3MODIFICADO` ha quedado exportado a formato `.docx` (`6,68 KB`), mientras `topejercicio` sigue presente antes de lanzar la limpieza con `sync` / `--backup-dir`:
+
+![Carpeta Prueba_Copia en Dropbox con prueba3MODIFICADO exportado a DOCX](./capturas/41_dropbox_web_prueba3modificado_docx.png)
+
+*(Pendiente en P2: añadir captura del fichero de más de 50 MB, la ejecución del `sync` real con `--backup-dir dropbox:papelera-ra4` mostrando la carpeta `papelera-ra4` y la primera ejecución de `rclone bisync --resync`.)*
 
 ---
 
