@@ -258,60 +258,96 @@ rclone sync gdrive:/2ASIR/Servicios/UD4 dropbox:/Prueba_Copia --dry-run -v
 
 ---
 
-### 4.3 Después del `sync` (ejecución real, `--backup-dir` y `bisync`)
+### 4.3 Después del `sync` (ejecución real y `--backup-dir`)
 
-*(Pendiente: ejecutar el `sync` real y con `--backup-dir dropbox:papelera-ra4` sobre la carpeta `ASIR-RA4/` con al menos 20 ficheros variados —incluyendo un documento nativo de Google y un fichero > 50 MB—, así como la sincronización bidireccional con `rclone bisync --resync` y `bisync` normal.)*
-
----
-
-## 5. Límites de uso (`--bwlimit` y `--transfers`) — [P3]
-
-### 5.1 Antes (transferencia sin límite)
-*(Pendiente)*
-
-### 5.2 Implementación (`--bwlimit 512k`, `2M`, horario y `--transfers 1` vs `8`)
-*(Pendiente)*
-
-### 5.3 Después (comparativa de tiempos y velocidades)
-*(Pendiente)*
+*(Pendiente: ejecutar el `sync` real y con `--backup-dir dropbox:papelera-ra4` sobre la carpeta de pruebas con ficheros variados.)*
 
 ---
 
-## 6. Cifrado en la nube (`crypt`) — [P4]
+## 5. Sincronización bidireccional (`rclone bisync`) — [P2]
 
-### 6.1 Antes (archivos sin cifrar)
+### 5.1 Antes del `bisync` (cambios independientes en cada remoto)
+
+Partimos de dos contenidos distintos en cada lado:
+- **Google Drive (`gdrive:/2ASIR/Servicios/UD4`):** tras borrar `jkghhjgjhgj.txct`, añadimos un archivo nuevo (`CERTIFICADO_OPENWEBINARS_SSH-ALVAROMARTIN.pdf`) junto a `Memoria_UD2_Alvarango_AlvaroMartin.pdf`.
+- **Dropbox (`dropbox:/Prueba_Copia`):** mantiene `jkghhjgjhgj.txct` y `Memoria_UD2_Alvarango_AlvaroMartin.pdf`, sin tener todavía el certificado añadido en Drive.
+
+---
+
+### 5.2 Implementación (`rclone bisync`)
+
+Lanzamos la sincronización bidireccional entre Google Drive y Dropbox para propagar los cambios en ambos sentidos:
+
+```bash
+rclone bisync gdrive:/2ASIR/Servicios/UD4 dropbox:/Prueba_Copia
+```
+
+![Ejecución de rclone bisync entre Google Drive y Dropbox](./capturas/32_rclone_bisync_gdrive_dropbox.png)
+
+> En `rclone v1.60.1-DEV` aparece el aviso `<5>NOTICE: bisync is EXPERIMENTAL. Don't use in production!`, coincidiendo con lo indicado en los apuntes sobre la evolución de `bisync` hasta la versión `1.66`.
+
+---
+
+### 5.3 Después del `bisync` (Comprobaciones en ambos remotos)
+
+Comprobamos el resultado en **Google Drive web** (`UD4`): ha recibido de vuelta `jkghhjgjhgj.txct` desde Dropbox y conserva `CERTIFICADO_OPENWEBINARS_SSH-ALVAROMARTIN.pdf` y `Memoria_UD2_Alvarango_AlvaroMartin.pdf`:
+
+![Carpeta UD4 en Google Drive después de rclone bisync](./capturas/33_gdrive_web_despues_bisync.png)
+
+Comprobamos igualmente **Dropbox web** (`Prueba_Copia`): ha recibido `CERTIFICADO_OPENWEBINARS_SSH-ALVAROMARTIN.pdf` desde Google Drive, quedando ambos almacenamientos completamente sincronizados con los **3 ficheros**:
+
+![Carpeta Prueba_Copia en Dropbox después de rclone bisync](./capturas/34_dropbox_web_despues_bisync.png)
+
+---
+
+## 6. Límites de uso (`--bwlimit` y `--transfers`) — [P3]
+
+### 6.1 Antes (transferencia sin límite)
 *(Pendiente)*
 
-### 6.2 Implementación (remoto `seguro` sobre `dropbox:cifrado`)
+### 6.2 Implementación (`--bwlimit 512k`, `2M`, horario y `--transfers 1` vs `8`)
 *(Pendiente)*
 
-### 6.3 Después (vista en Dropbox web vs `rclone ls seguro:`)
+### 6.3 Después (comparativa de tiempos y velocidades)
 *(Pendiente)*
 
 ---
 
-## 7. El navegador como cliente (`serve http`, `serve webdav`, `rcd`) — [P5]
+## 7. Cifrado en la nube (`crypt`) — [P4]
 
-### 7.1 Antes (limitación de `ftp://` en navegadores modernos)
+### 7.1 Antes (archivos sin cifrar)
 *(Pendiente)*
 
-### 7.2 Implementación (HTTP, WebDAV, Web GUI y HTTPS con CA del RA3)
+### 7.2 Implementación (remoto `seguro` sobre `dropbox:cifrado`)
 *(Pendiente)*
 
-### 7.3 Después (acceso desde navegador y montaje en gestor de archivos)
+### 7.3 Después (vista en Dropbox web vs `rclone ls seguro:`)
 *(Pendiente)*
 
 ---
 
-## 8. Automatización periódica (`systemd` / `cron` con `--log-file`) — [P6]
+## 8. El navegador como cliente (`serve http`, `serve webdav`, `rcd`) — [P5]
 
-### 8.1 Antes (copia manual)
+### 8.1 Antes (limitación de `ftp://` en navegadores modernos)
 *(Pendiente)*
 
-### 8.2 Implementación (temporizador diario + `--log-file`)
+### 8.2 Implementación (HTTP, WebDAV, Web GUI y HTTPS con CA del RA3)
 *(Pendiente)*
 
-### 8.3 Después (evidencia de ejecución en el registro)
+### 8.3 Después (acceso desde navegador y montaje en gestor de archivos)
+*(Pendiente)*
+
+---
+
+## 9. Automatización periódica (`systemd` / `cron` con `--log-file`) — [P6]
+
+### 9.1 Antes (copia manual)
+*(Pendiente)*
+
+### 9.2 Implementación (temporizador diario + `--log-file`)
+*(Pendiente)*
+
+### 9.3 Después (evidencia de ejecución en el registro)
 *(Pendiente)*
 
 ---
