@@ -140,7 +140,13 @@ rclone lsd dropbox:
 
 ![Evidencia de rclone listremotes, lsd gdrive y lsd dropbox con clave de configuración](./capturas/36_rclone_listremotes_y_lsd.png)
 
-*(Pendiente en P1: captura opcional de `cat ~/.config/rclone/rclone.conf` verificando el bloque `# Encrypted rclone configuration File`.)*
+Comprobamos además el fichero `~/.config/rclone/rclone.conf` en disco (`cat ~/.config/rclone/rclone.conf`) para verificar que los tokens y credenciales ya no aparecen en claro, sino cifrados bajo `RCLONE_ENCRYPT_V0`:
+
+```bash
+cat ~/.config/rclone/rclone.conf
+```
+
+![Archivo rclone.conf cifrado en disco sin mostrar tokens](./capturas/42_rclone_conf_cifrado.png)
 
 ---
 
