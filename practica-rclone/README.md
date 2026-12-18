@@ -410,14 +410,47 @@ rclone copy gdrive:/2ASIR/Servicios/UD4 dropbox:/Prueba_T8 -P --transfers 8
 
 ## 7. Cifrado en la nube (`crypt`) — [P4]
 
-### 7.1 Antes (archivos sin cifrar)
-*(Pendiente)*
+### 7.1 Antes (archivos en claro y creación del remoto cifrado)
 
-### 7.2 Implementación (remoto `seguro` sobre `dropbox:cifrado`)
-*(Pendiente)*
+Hasta ahora los archivos copiados a Google Drive y Dropbox se almacenaban con su nombre y contenido legibles directamente desde la interfaz web del proveedor. Para proteger datos sensibles (como claves y certificados de la carpeta local `ca-asir`), creamos una capa de cifrado del lado del cliente antes de subirlos.
 
-### 7.3 Después (vista en Dropbox web vs `rclone ls seguro:`)
-*(Pendiente)*
+---
+
+### 7.2 Implementación (remoto `seguro` de tipo `crypt` sobre `dropbox:cifrado`)
+
+Iniciamos `rclone config`, elegimos `n` (*New remote*) y creamos el remoto llamado `seguro`:
+
+```bash
+rclone config
+```
+
+![Creación del nuevo remoto seguro en rclone config](./capturas/46_rclone_config_seguro_nombre.png)
+
+Configuramos el remoto de tipo `crypt` apuntando a `dropbox:cifrado`, con cifrado de contenido y nombres de fichero/directorio, dejando la contraseña protegida (`*** ENCRYPTED ***`):
+
+![Resumen de configuración del remoto crypt seguro sobre dropbox:cifrado](./capturas/47_rclone_config_seguro_crypt_completo.png)
+
+A continuación copiamos el contenido de `ca-asir` (certificados y claves, `11` ficheros / `15.860 KiB`) hacia `seguro:`:
+
+```bash
+rclone copy ca-asir seguro: -P
+```
+
+---
+
+### 7.3 Después (vista descifrada con `rclone ls seguro:` frente a la vista cifrada en Dropbox web)
+
+Desde la terminal, al consultar el remoto cifrado con `rclone ls seguro:`, `rclone` descifra los nombres al vuelo tras introducir la contraseña de configuración y muestra el árbol real (`ca.crt`, `ca.key`, `ca.srl`, `csr/...`, `certs/...`):
+
+```bash
+rclone ls seguro:
+```
+
+![Copia a seguro: y listado descifrado con rclone ls seguro:](./capturas/48_rclone_copy_y_ls_seguro.png)
+
+En cambio, al acceder directamente a la carpeta `cifrado/` desde la **web de Dropbox**, tanto los nombres de las subcarpetas (`gvrg122aa4081roe34bl5si59o`, `u633oem7grk7hct6j556ps401c`) como los de los archivos (`52ajqg1ccea1e81l3bt47u73js`, `ed70kv7822s8108jqnt8hmkn3s`, `ifnu0ar6mt51mdck30luqekf48`) y su contenido aparecen completamente cifrados e ilegibles para el proveedor:
+
+![Vista en Dropbox web de la carpeta cifrado con nombres y contenido cifrados](./capturas/49_dropbox_web_cifrado_aleatorio.png)
 
 ---
 
