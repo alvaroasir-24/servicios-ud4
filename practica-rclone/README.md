@@ -2,7 +2,7 @@
 
 **Módulo:** Servicios de Red e Internet (2º ASIR — UD4 / RA4)  
 **Alumno:** Álvaro Martín  
-**Estado:** En desarrollo *(estructurada en fases **Antes / Implementación / Después** para ir ampliando con nuevas capturas)*
+**Estado:** Completada (P1–P6) *(documentada en fases **Antes / Implementación / Después**)*
 
 > **Nota de seguridad:** Siguiendo las directrices de la práctica, las credenciales sensibles (`client_secret` y tokens OAuth de `rclone`) aparecen ocultas con `***` en todas las capturas y fragmentos de texto.
 
@@ -521,20 +521,50 @@ rclone rcd --rc-web-gui --rc-user admin --rc-pass ***
 
 ---
 
-## 9. Automatización periódica (`systemd` / `cron` con `--log-file`) — [P6]
+## 9. Automatización periódica (`systemd` con `--log-file`) — [P6]
 
-### 9.1 Antes (copia manual)
-*(Pendiente)*
+### 9.1 Antes (ejecución manual y necesidad de clave desatendida)
 
-### 9.2 Implementación (temporizador diario + `--log-file`)
-*(Pendiente)*
-
-### 9.3 Después (evidencia de ejecución en el registro)
-*(Pendiente)*
+Hasta este punto todas las copias y sincronizaciones se lanzaban de forma manual desde la terminal, introduciendo cada vez la contraseña de descifrado de `~/.config/rclone/rclone.conf`. Para automatizar una copia diaria con `systemd` de usuario sin interacción humana, es necesario proporcionar esa contraseña de forma segura mediante `EnvironmentFile` (`chmod 600`) para evitar que el servicio falle esperando entrada por teclado (`Failed to read line: EOF`).
 
 ---
 
-## Referencia rápida y memoria (en construcción)
+### 9.2 Implementación (servicio y temporizador diario de usuario en `systemd`)
+
+Creamos el fichero privado `~/.config/rclone/rclone.env` con permisos `600` conteniendo `RCLONE_CONFIG_PASS=***`, y definimos la unidad de servicio (`~/.config/systemd/user/rclone-backup.service`) y el temporizador diario (`~/.config/systemd/user/rclone-backup.timer`):
+
+```bash
+cat ~/.config/systemd/user/rclone-backup.service
+cat ~/.config/systemd/user/rclone-backup.timer
+```
+
+![Contenido de rclone-backup.service y rclone-backup.timer](./capturas/58_systemd_service_y_timer.png)
+
+Activamos el temporizador y lanzamos una primera ejecución manual de prueba para verificar el funcionamiento:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now rclone-backup.timer
+systemctl --user start rclone-backup.service
+```
+
+---
+
+### 9.3 Después (temporizador activo, registro `--log-file` y verificación en Dropbox)
+
+Comprobamos con `systemctl --user list-timers` que `rclone-backup.timer` queda programado (`NEXT: Sat 2026-12-19 00:00:00 CET`) y revisamos las últimas líneas de `~/rclone-backup.log` (`tail -n 20 ~/rclone-backup.log`), donde se observa la ejecución correcta transfiriendo los `9 / 9` ficheros (`1.626 MiB` en `12.4s` a `184.977 KiB/s`) hacia `dropbox:/Backup_Diario`:
+
+![Estado del timer en systemctl list-timers y salida de ~/rclone-backup.log](./capturas/59_systemd_list_timers_y_log.png)
+
+Verificamos finalmente en **Dropbox web** la creación automática de la carpeta `Backup_Diario` con los archivos respaldados (incluidos los documentos nativos de Google exportados a `.xlsx` y `.docx`):
+
+![Carpeta Backup_Diario creada en Dropbox tras la ejecución automática](./capturas/60_dropbox_web_backup_diario.png)
+
+---
+
+## 10. Memoria final: tabla de riesgos e incidencias resueltas
+
+### 10.1 Comparativa de órdenes y riesgo
 
 | Orden | Efecto | Riesgo |
 | --- | --- | --- |
@@ -543,3 +573,12 @@ rclone rcd --rc-web-gui --rc-user admin --rc-pass ***
 | `rclone move origen destino` | Copia al destino y borra en origen | Medio |
 | `rclone bisync a b` | Sincronización bidireccional (la primera vez exige `--resync`) | Conflictos si se edita en ambos lados |
 | `rclone check a b` | Compara existencia, tamaños y hashes sin copiar | Ninguno |
+
+### 10.2 Problemas encontrados y cómo se resolvieron
+
+| Incidencia / aviso encontrado | Causa | Solución aplicada |
+| --- | --- | --- |
+| Límite de peticiones y posible caducidad del token OAuth cada 7 días en Google Drive | Uso del `client_id` compartido de `rclone` o dejar la app de Google Cloud en estado *Prueba* | Se creó un proyecto propio (`rclone`) con credenciales OAuth de *App de escritorio* en Google Cloud y se cambió el estado de publicación a **En producción**. |
+| `<3>ERROR : No common hash found - not using a hash for checks` en `rclone check` | Google Drive utiliza MD5 y Dropbox usa su propio hash por bloques de 4 MB | Comportamiento esperado entre estos proveedores: `rclone check` valida presencia y tamaño (`0 differences found`). |
+| `<5>NOTICE: bisync is EXPERIMENTAL. Don't use in production!` | El paquete de Ubuntu (`v1.60.1-DEV`) es anterior a las mejoras estables de `bisync` (`>= 1.66`) | Se probó en carpeta controlada verificando el resultado en ambos extremos tras la sincronización. |
+| Fallo en `rclone-backup.service`: `Couldn't decrypt configuration` / `Failed to read line: EOF` | `rclone.conf` está cifrado y en ejecución desatendida con `systemd` no puede pedir contraseña interactiva (inicialmente había un error en la directiva `Environment=` frente a `EnvironmentFile=` y la línea comentada en `rclone.env`) | Se corrigió la directiva a `EnvironmentFile=/home/2asird/.config/rclone/rclone.env` con permisos `600` y la variable `RCLONE_CONFIG_PASS` sin comentar, recargando con `systemctl --user daemon-reload`. |
