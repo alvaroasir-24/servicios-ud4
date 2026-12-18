@@ -345,14 +345,66 @@ Comprobamos igualmente **Dropbox web** (`Prueba_Copia`): ha recibido `CERTIFICAD
 
 ## 6. Límites de uso (`--bwlimit` y `--transfers`) — [P3]
 
-### 6.1 Antes (transferencia sin límite)
-*(Pendiente)*
+### 6.1 Antes (transferencia sin límite y valores por defecto)
+
+Por defecto, `rclone` utiliza todo el ancho de banda disponible de la conexión y ejecuta **4 transferencias simultáneas** (`--transfers 4`). En una red compartida (como la del aula) o al subir archivos grandes (`prueba50M.bin` de `50 MiB`), esto puede saturar el enlace o dejar una carpeta pequeña con demasiada latencia si no se ajusta.
+
+---
 
 ### 6.2 Implementación (`--bwlimit 512k`, `2M`, horario y `--transfers 1` vs `8`)
-*(Pendiente)*
+
+#### Control de ancho de banda con `--bwlimit 512k` frente a `--bwlimit 2M`
+
+Subimos el fichero `prueba50M.bin` (`50 MiB`) a dos carpetas distintas de Dropbox limitando primero la tasa a `512 KiB/s` y después a `2 MiB/s`:
+
+```bash
+rclone copy prueba50M.bin dropbox:/Prueba_Bw512k -P --bwlimit 512k
+rclone copy prueba50M.bin dropbox:/Prueba_Bw2M -P --bwlimit 2M
+```
+
+![Comparativa de subida de 50 MiB con --bwlimit 512k y --bwlimit 2M](./capturas/43_rclone_bwlimit_512k_vs_2M.png)
+
+#### Definición de horario con `--bwlimit`
+
+Aplicamos una planificación horaria adaptada al horario del centro educativo al copiar los 9 ficheros de `gdrive:/2ASIR/Servicios/UD4` (`1.626 MiB`) hacia `dropbox:/Prueba_Horario`:
+
+```bash
+rclone copy gdrive:/2ASIR/Servicios/UD4 dropbox:/Prueba_Horario -P --bwlimit "08:00,512k 15:00,2M 23:00,off"
+```
+
+![Ejecución de copia con horario dinámico de ancho de banda](./capturas/44_rclone_bwlimit_horario.png)
+
+**Justificación del horario elegido:**
+- **`08:00,512k`:** durante la jornada lectiva de mañana (`08:00` a `15:00`) restringimos el tráfico a `512 KiB/s` para no saturar la salida a Internet compartida del centro.
+- **`15:00,2M`:** por la tarde (`15:00` a `23:00`), al reducirse la concurrencia de aulas, ampliamos el límite a `2 MiB/s`.
+- **`23:00,off`:** en horario nocturno (`23:00` a `08:00`) eliminamos cualquier limitación para aprovechar al máximo el enlace en copias desatendidas.
+
+*(Como la prueba se realizó a las `10:34`, entró en vigor el tramo `08:00,512k`, obteniendo una media de `166.479 KiB/s` y `15.6s` en los 9 archivos pequeños).*
+
+#### Transferencias paralelas con `--transfers 1` frente a `--transfers 8`
+
+Comparamos la copia de los `9` ficheros pequeños (`1.626 MiB` en total) desde `gdrive:/2ASIR/Servicios/UD4` hacia dos carpetas nuevas en Dropbox variando la concurrencia de `1` hilo secuencial a `8` hilos simultáneos:
+
+```bash
+rclone copy gdrive:/2ASIR/Servicios/UD4 dropbox:/Prueba_T1 -P --transfers 1
+rclone copy gdrive:/2ASIR/Servicios/UD4 dropbox:/Prueba_T8 -P --transfers 8
+```
+
+![Comparativa de transferencias paralelas con --transfers 1 frente a --transfers 8](./capturas/45_rclone_transfers_1_vs_8.png)
+
+---
 
 ### 6.3 Después (comparativa de tiempos y velocidades)
-*(Pendiente)*
+
+| Prueba | Parámetro aplicado | Volumen / Ficheros | Velocidad media (`-P`) | Tiempo total |
+| --- | --- | --- | --- | --- |
+| Límite estricto (`512 KiB/s`) | `--bwlimit 512k` | `50 MiB` (`1` fichero) | `474.764 KiB/s` | `1m41.9s` |
+| Límite amplio (`2 MiB/s`) | `--bwlimit 2M` | `50 MiB` (`1` fichero) | `1.923 MiB/s` | `28.1s` |
+| Horario del centro (`10:34`) | `--bwlimit "08:00,512k 15:00,2M 23:00,off"` | `1.626 MiB` (`9` ficheros) | `166.479 KiB/s` | `15.6s` |
+| Copia secuencial | `--transfers 1` | `1.626 MiB` (`9` ficheros) | `68.475 KiB/s` | `28.6s` |
+| Copia paralela | `--transfers 8` | `1.626 MiB` (`9` ficheros) | `277.464 KiB/s` | `11.3s` |
+
+> **Conclusión:** Con un único fichero grande, `--bwlimit` regula con precisión la velocidad sin superar el tope fijado (`474.764 KiB/s` frente a `1.923 MiB/s`). En cambio, con muchos ficheros pequeños, pasar de `--transfers 1` a `--transfers 8` reduce el tiempo a menos de la mitad (`28.6s` → `11.3s`) al amortizar la latencia por petición de las APIs de Drive y Dropbox.
 
 ---
 
