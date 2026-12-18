@@ -457,13 +457,67 @@ En cambio, al acceder directamente a la carpeta `cifrado/` desde la **web de Dro
 ## 8. El navegador como cliente (`serve http`, `serve webdav`, `rcd`) — [P5]
 
 ### 8.1 Antes (limitación de `ftp://` en navegadores modernos)
-*(Pendiente)*
 
-### 8.2 Implementación (HTTP, WebDAV, Web GUI y HTTPS con CA del RA3)
-*(Pendiente)*
+Los navegadores modernos eliminaron el soporte nativo del protocolo `ftp://` (**Chrome** en la versión `88`, enero de 2021, y **Firefox** en la versión `90`, julio de 2021) por tres motivos principales:
+1. **Falta de cifrado:** FTP plano transmite credenciales y datos sin cifrar.
+2. **Uso residual:** el tráfico web ha migrado casi por completo a HTTP(S).
+3. **Alternativas dedicadas:** existen clientes específicos mucho más seguros y capaces (`FileZilla`, `lftp`, `curl`, gestores de archivos).
 
-### 8.3 Después (acceso desde navegador y montaje en gestor de archivos)
-*(Pendiente)*
+Por ello, hoy un enlace `ftp://` en el navegador se delega a una aplicación externa o no hace nada; usar el navegador como cliente de archivos pasa por publicar el almacenamiento mediante **HTTP(S)**, **WebDAV** o una **interfaz web** propia como las que ofrece `rclone`.
+
+---
+
+### 8.2 Implementación (HTTP, WebDAV e interfaz web `rc-web-gui`)
+
+#### Servicio HTTP de solo lectura (`rclone serve http`)
+
+Publicamos la carpeta `gdrive:/2ASIR/Servicios/UD4` en el puerto `8080` en modo solo lectura y protegida con usuario y contraseña (`--pass ***`):
+
+```bash
+rclone serve http gdrive:/2ASIR/Servicios/UD4 --addr :8080 --read-only --user alum --pass ***
+```
+
+![Lanzamiento de rclone serve http sobre Google Drive](./capturas/50_rclone_serve_http.png)
+
+#### Servicio WebDAV (`rclone serve webdav`)
+
+Publicamos `dropbox:/Prueba_Copia` mediante WebDAV en el puerto `8081` con autenticación:
+
+```bash
+rclone serve webdav dropbox:/Prueba_Copia --addr :8081 --user alum --pass ***
+```
+
+![Lanzamiento de rclone serve webdav sobre Dropbox](./capturas/53_rclone_serve_webdav.png)
+
+#### Interfaz gráfica web de `rclone` (`rclone rcd --rc-web-gui`)
+
+Arrancamos el demonio de control remoto con interfaz web en `http://localhost:5572/`, descargando automáticamente el paquete `v2.0.5.zip` en la primera ejecución:
+
+```bash
+rclone rcd --rc-web-gui --rc-user admin --rc-pass ***
+```
+
+![Inicio de rclone rcd --rc-web-gui en terminal](./capturas/56_rclone_rcd_web_gui.png)
+
+---
+
+### 8.3 Después (acceso desde navegador, montaje WebDAV y panel web)
+
+1. **Acceso por navegador a `serve http` (`http://localhost:8080`):** el navegador solicita autenticación básica HTTP para el usuario `alum` y muestra el árbol navegable y descargable de Google Drive:
+
+![Solicitud de usuario y contraseña en http://localhost:8080](./capturas/51_navegador_http_login.png)
+
+![Listado de ficheros de Google Drive servido por HTTP en el navegador](./capturas/52_navegador_http_listado.png)
+
+2. **Montaje de `serve webdav` en el gestor de archivos:** desde **Archivos → Otras ubicaciones** conectamos a `dav://127.0.0.1:8081`, introducimos las credenciales y queda montada la unidad mostrando los ficheros de Dropbox:
+
+![Conexión WebDAV dav://127.0.0.1:8081 y diálogo de autenticación en Archivos](./capturas/54_archivos_webdav_conectar.png)
+
+![Unidad WebDAV montada en el gestor de archivos con el contenido de Dropbox](./capturas/55_archivos_webdav_montado.png)
+
+3. **Panel web de `rclone rcd` (`http://localhost:5572/`):** la interfaz web muestra el estado del backend conectado, el control de ancho de banda y estadísticas globales en tiempo real *(nota: en el siguiente paso de documentación se puede añadir también captura entrando en el menú **Explorer** para listar un remoto desde la propia GUI o servir con HTTPS usando un certificado de `ca-asir`)*:
+
+![Dashboard de la interfaz web de rclone en el navegador](./capturas/57_navegador_rc_web_gui_dashboard.png)
 
 ---
 
